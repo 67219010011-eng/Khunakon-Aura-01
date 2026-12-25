@@ -1,0 +1,449 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrapAdmin() {
+      return isSignedIn()
+        && request.auth.token.email == '67219010011@swdtcmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin()
+        || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)))
+        || (isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'Admin'
+            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active');
+    }
+
+    function getUserRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isUserActive() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active';
+    }
+
+    function isEvaluator() {
+      return isSignedIn() && isUserActive() && getUserRole() == 'Evaluator';
+    }
+
+    function isCommittee() {
+      return isSignedIn() && isUserActive() && getUserRole() == 'Committee';
+    }
+
+    function isVendor() {
+      return isSignedIn() && isUserActive() && getUserRole() == 'Vendor';
+    }
+
+    function isStaffInspector() {
+      return isAdmin() || isEvaluator();
+    }
+
+    function isReviewer() {
+      return isAdmin() || isEvaluator() || isCommittee();
+    }
+
+    // --- Validation Blueprints ---
+    function isValidAdminEntry(data, userId) {
+      return data.keys().hasAll(['uid', 'grantedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'grantedBy', 'createdAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'requestedRole', 'department', 'assignedVendorId', 'status', 'collegeCode', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'role', 'requestedRole', 'department', 'assignedVendorId', 'status', 'collegeCode', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.role in ['Admin', 'Evaluator', 'Vendor', 'Committee']
+        && data.requestedRole in ['Admin', 'Evaluator', 'Vendor', 'Committee']
+        && data.department is string && data.department.size() <= 120
+        && data.assignedVendorId is string && data.assignedVendorId.size() <= 128
+        && data.status in ['active', 'suspended']
+        && data.collegeCode == 'SWDTC'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'phone', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'phone', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.phone is string && data.phone.size() <= 30
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVendor(data, vendorId) {
+      return data.keys().hasAll(['id', 'collegeCode', 'stallNumber', 'name', 'category', 'zone', 'ownerName', 'ownerUid', 'isActive', 'latestScore', 'latestGrade', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'collegeCode', 'stallNumber', 'name', 'category', 'zone', 'ownerName', 'ownerUid', 'isActive', 'latestScore', 'latestGrade', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == vendorId && isValidId(data.id)
+        && data.collegeCode == 'SWDTC'
+        && data.stallNumber is string && data.stallNumber.size() >= 1 && data.stallNumber.size() <= 30
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.category in ['อาหารตามสั่ง', 'ข้าวราดแกง', 'ก๋วยเตี๋ยว', 'เครื่องดื่มและของหวาน', 'อาหารฮาลาล/อื่นๆ']
+        && data.zone in ['โซน A', 'โซน B', 'โซนเครื่องดื่ม']
+        && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 100
+        && data.ownerUid is string && data.ownerUid.size() <= 128
+        && data.isActive is bool
+        && data.latestScore is number && data.latestScore >= 0 && data.latestScore <= 100
+        && data.latestGrade in ['ดีมาก', 'ดี', 'พอใช้', 'ต้องปรับปรุง', 'ยังไม่ประเมิน']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCriterion(data, criterionId) {
+      return data.keys().hasAll(['id', 'collegeCode', 'categoryKey', 'categoryTitle', 'code', 'title', 'description', 'maxScore', 'order', 'isActive', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'collegeCode', 'categoryKey', 'categoryTitle', 'code', 'title', 'description', 'maxScore', 'order', 'isActive', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == criterionId && isValidId(data.id)
+        && data.collegeCode == 'SWDTC'
+        && data.categoryKey in ['cat1', 'cat2', 'cat3', 'cat4', 'cat5']
+        && data.categoryTitle is string && data.categoryTitle.size() >= 1 && data.categoryTitle.size() <= 120
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 20
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.description is string && data.description.size() <= 500
+        && data.maxScore is number && data.maxScore >= 1 && data.maxScore <= 100
+        && data.order is number && data.order >= 0 && data.order <= 999
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCategoryScoresMap(m) {
+      return m is map
+        && m.keys().hasAll(['cat1', 'cat2', 'cat3', 'cat4', 'cat5'])
+        && m.keys().hasOnly(['cat1', 'cat2', 'cat3', 'cat4', 'cat5'])
+        && m.cat1 is number && m.cat1 >= 0 && m.cat1 <= 100
+        && m.cat2 is number && m.cat2 >= 0 && m.cat2 <= 100
+        && m.cat3 is number && m.cat3 >= 0 && m.cat3 <= 100
+        && m.cat4 is number && m.cat4 >= 0 && m.cat4 <= 100
+        && m.cat5 is number && m.cat5 >= 0 && m.cat5 <= 100;
+    }
+
+    function isValidEvaluation(data, evalId) {
+      return data.keys().hasAll(['id', 'collegeCode', 'vendorId', 'vendorName', 'stallNumber', 'evaluatorUid', 'evaluatorName', 'evaluatorRole', 'evaluationDate', 'roundLabel', 'categoryScores', 'itemScores', 'totalScore', 'maxPossibleScore', 'percentage', 'grade', 'passed', 'summaryNote', 'committeeApproved', 'committeeApproverUid', 'committeeApproverName', 'committeeComment', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'collegeCode', 'vendorId', 'vendorName', 'stallNumber', 'evaluatorUid', 'evaluatorName', 'evaluatorRole', 'evaluationDate', 'roundLabel', 'categoryScores', 'itemScores', 'totalScore', 'maxPossibleScore', 'percentage', 'grade', 'passed', 'summaryNote', 'committeeApproved', 'committeeApproverUid', 'committeeApproverName', 'committeeComment', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == evalId && isValidId(data.id)
+        && data.collegeCode == 'SWDTC'
+        && data.vendorId is string && isValidId(data.vendorId)
+        && data.vendorName is string && data.vendorName.size() >= 1 && data.vendorName.size() <= 120
+        && data.stallNumber is string && data.stallNumber.size() >= 1 && data.stallNumber.size() <= 30
+        && data.evaluatorUid is string && isValidId(data.evaluatorUid)
+        && data.evaluatorName is string && data.evaluatorName.size() >= 1 && data.evaluatorName.size() <= 100
+        && data.evaluatorRole in ['Admin', 'Evaluator', 'Committee']
+        && data.evaluationDate is string && data.evaluationDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.roundLabel is string && data.roundLabel.size() >= 1 && data.roundLabel.size() <= 80
+        && isValidCategoryScoresMap(data.categoryScores)
+        && data.itemScores is map && data.itemScores.keys().size() <= 60
+        && data.totalScore is number && data.totalScore >= 0 && data.totalScore <= 1000
+        && data.maxPossibleScore is number && data.maxPossibleScore >= 1 && data.maxPossibleScore <= 1000
+        && data.percentage is number && data.percentage >= 0 && data.percentage <= 100
+        && data.grade in ['ดีมาก', 'ดี', 'พอใช้', 'ต้องปรับปรุง']
+        && data.passed is bool
+        && data.summaryNote is string && data.summaryNote.size() <= 1000
+        && data.committeeApproved is bool
+        && data.committeeApproverUid is string && data.committeeApproverUid.size() <= 128
+        && data.committeeApproverName is string && data.committeeApproverName.size() <= 100
+        && data.committeeComment is string && data.committeeComment.size() <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidImprovement(data, impId) {
+      return data.keys().hasAll(['id', 'collegeCode', 'evaluationId', 'vendorId', 'vendorName', 'stallNumber', 'categoryKey', 'categoryTitle', 'issueTitle', 'issueDescription', 'priority', 'dueDate', 'status', 'createdByUid', 'createdByName', 'vendorResponse', 'verifiedByUid', 'verifiedByName', 'verificationNote', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'collegeCode', 'evaluationId', 'vendorId', 'vendorName', 'stallNumber', 'categoryKey', 'categoryTitle', 'issueTitle', 'issueDescription', 'priority', 'dueDate', 'status', 'createdByUid', 'createdByName', 'vendorResponse', 'verifiedByUid', 'verifiedByName', 'verificationNote', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == impId && isValidId(data.id)
+        && data.collegeCode == 'SWDTC'
+        && data.evaluationId is string && data.evaluationId.size() <= 128
+        && data.vendorId is string && isValidId(data.vendorId)
+        && data.vendorName is string && data.vendorName.size() >= 1 && data.vendorName.size() <= 120
+        && data.stallNumber is string && data.stallNumber.size() >= 1 && data.stallNumber.size() <= 30
+        && data.categoryKey in ['cat1', 'cat2', 'cat3', 'cat4', 'cat5']
+        && data.categoryTitle is string && data.categoryTitle.size() >= 1 && data.categoryTitle.size() <= 120
+        && data.issueTitle is string && data.issueTitle.size() >= 1 && data.issueTitle.size() <= 200
+        && data.issueDescription is string && data.issueDescription.size() >= 1 && data.issueDescription.size() <= 1000
+        && data.priority in ['สูง', 'ปานกลาง', 'ต่ำ']
+        && data.dueDate is string && data.dueDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.status in ['pending', 'in_progress', 'submitted', 'verified']
+        && data.createdByUid is string && isValidId(data.createdByUid)
+        && data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 100
+        && data.vendorResponse is string && data.vendorResponse.size() <= 1000
+        && data.verifiedByUid is string && data.verifiedByUid.size() <= 128
+        && data.verifiedByName is string && data.verifiedByName.size() <= 100
+        && data.verificationNote is string && data.verificationNote.size() <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidComment(data, commentId) {
+      return data.keys().hasAll(['id', 'collegeCode', 'vendorId', 'vendorName', 'evaluationId', 'authorUid', 'authorName', 'authorRole', 'commentType', 'content', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'collegeCode', 'vendorId', 'vendorName', 'evaluationId', 'authorUid', 'authorName', 'authorRole', 'commentType', 'content', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == commentId && isValidId(data.id)
+        && data.collegeCode == 'SWDTC'
+        && data.vendorId is string && isValidId(data.vendorId)
+        && data.vendorName is string && data.vendorName.size() >= 1 && data.vendorName.size() <= 120
+        && data.evaluationId is string && data.evaluationId.size() <= 128
+        && data.authorUid is string && isValidId(data.authorUid)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100
+        && data.authorRole in ['Admin', 'Evaluator', 'Vendor', 'Committee']
+        && data.commentType in ['ข้อเสนอแนะ', 'ชมเชย', 'แจ้งแก้ไขเร่งด่วน', 'คำชี้แจงร้านค้า']
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Admins lookup
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isValidAdminEntry(incoming(), userId)
+        && incoming().createdAt == request.time
+        && (isAdmin() || (isBootstrapAdmin() && isOwner(userId)));
+      allow update: if false;
+      allow delete: if isValidId(userId) && isAdmin() && userId != request.auth.uid;
+    }
+
+    // 2. Users (Role Profile - NO PII) + Private PII Subcollection
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().status == 'active'
+        && incoming().assignedVendorId == ''
+        && (
+          (isBootstrapAdmin() && incoming().role == 'Admin')
+          || (incoming().role == 'Vendor')
+        );
+
+      allow update: if isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().collegeCode == existing().collegeCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'requestedRole', 'department', 'assignedVendorId', 'status', 'updatedAt']))
+          || (isOwner(userId)
+              && incoming().role == existing().role
+              && incoming().status == existing().status
+              && incoming().assignedVendorId == existing().assignedVendorId
+              && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'requestedRole', 'department', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(userId) && isAdmin() && userId != request.auth.uid;
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && docId == 'info' && (isOwner(userId) || isAdmin());
+        allow list: if false;
+        allow create: if isValidId(userId) && docId == 'info'
+          && (isOwner(userId) || isAdmin())
+          && isValidUserPrivateInfo(incoming(), userId)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && docId == 'info'
+          && (isOwner(userId) || isAdmin())
+          && isValidUserPrivateInfo(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phone', 'updatedAt']);
+        allow delete: if isValidId(userId) && docId == 'info' && isAdmin();
+      }
+    }
+
+    // 3. Vendors (Canteen Stalls)
+    match /vendors/{vendorId} {
+      allow get: if isValidId(vendorId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.collegeCode == 'SWDTC';
+
+      allow create: if isValidId(vendorId)
+        && isAdmin()
+        && isValidVendor(incoming(), vendorId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(vendorId)
+        && isValidVendor(incoming(), vendorId)
+        && incoming().id == existing().id
+        && incoming().collegeCode == existing().collegeCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['stallNumber', 'name', 'category', 'zone', 'ownerName', 'ownerUid', 'isActive', 'latestScore', 'latestGrade', 'updatedAt']))
+          || (isEvaluator() && incoming().diff(existing()).affectedKeys().hasOnly(['latestScore', 'latestGrade', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(vendorId) && isAdmin();
+    }
+
+    // 4. Evaluation Criteria (5 Categories)
+    match /criteria/{criterionId} {
+      allow get: if isValidId(criterionId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.collegeCode == 'SWDTC';
+
+      allow create: if isValidId(criterionId)
+        && isAdmin()
+        && isValidCriterion(incoming(), criterionId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(criterionId)
+        && isAdmin()
+        && isValidCriterion(incoming(), criterionId)
+        && incoming().id == existing().id
+        && incoming().collegeCode == existing().collegeCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['categoryKey', 'categoryTitle', 'code', 'title', 'description', 'maxScore', 'order', 'isActive', 'updatedAt']);
+
+      allow delete: if isValidId(criterionId) && isAdmin();
+    }
+
+    // 5. Cleanliness Evaluations
+    match /evaluations/{evaluationId} {
+      allow get: if isValidId(evaluationId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.collegeCode == 'SWDTC';
+
+      allow create: if isValidId(evaluationId)
+        && isStaffInspector()
+        && isValidEvaluation(incoming(), evaluationId)
+        && incoming().evaluatorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/vendors/$(incoming().vendorId));
+
+      allow update: if isValidId(evaluationId)
+        && isValidEvaluation(incoming(), evaluationId)
+        && incoming().id == existing().id
+        && incoming().collegeCode == existing().collegeCode
+        && incoming().vendorId == existing().vendorId
+        && incoming().evaluatorUid == existing().evaluatorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().committeeApproved == false && (
+              (isEvaluator()
+                && existing().evaluatorUid == request.auth.uid
+                && incoming().diff(existing()).affectedKeys().hasOnly(['categoryScores', 'itemScores', 'totalScore', 'maxPossibleScore', 'percentage', 'grade', 'passed', 'summaryNote', 'roundLabel', 'evaluationDate', 'updatedAt']))
+              || (isCommittee()
+                && incoming().committeeApproverUid == request.auth.uid
+                && incoming().diff(existing()).affectedKeys().hasOnly(['committeeApproved', 'committeeApproverUid', 'committeeApproverName', 'committeeComment', 'updatedAt']))
+            )
+          )
+        );
+
+      allow delete: if isValidId(evaluationId) && isAdmin();
+    }
+
+    // 6. Improvement Tracking Tasks
+    match /improvements/{improvementId} {
+      allow get: if isValidId(improvementId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.collegeCode == 'SWDTC';
+
+      allow create: if isValidId(improvementId)
+        && isReviewer()
+        && isValidImprovement(incoming(), improvementId)
+        && incoming().createdByUid == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/vendors/$(incoming().vendorId));
+
+      allow update: if isValidId(improvementId)
+        && isValidImprovement(incoming(), improvementId)
+        && incoming().id == existing().id
+        && incoming().collegeCode == existing().collegeCode
+        && incoming().vendorId == existing().vendorId
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().status != 'verified' && (
+              (isVendor()
+                && (get(/databases/$(database)/documents/vendors/$(existing().vendorId)).data.ownerUid == request.auth.uid
+                    || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.assignedVendorId == existing().vendorId)
+                && incoming().status in ['in_progress', 'submitted']
+                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'vendorResponse', 'updatedAt']))
+              ||
+              ((isEvaluator() || isCommittee())
+                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'verifiedByUid', 'verifiedByName', 'verificationNote', 'priority', 'dueDate', 'updatedAt']))
+            )
+          )
+        );
+
+      allow delete: if isValidId(improvementId) && isAdmin();
+    }
+
+    // 7. Feedback Comments
+    match /comments/{commentId} {
+      allow get: if isValidId(commentId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.collegeCode == 'SWDTC';
+
+      allow create: if isValidId(commentId)
+        && isSignedIn()
+        && isUserActive()
+        && isValidComment(incoming(), commentId)
+        && incoming().authorUid == request.auth.uid
+        && incoming().authorRole == getUserRole()
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/vendors/$(incoming().vendorId));
+
+      allow update: if isValidId(commentId)
+        && isValidComment(incoming(), commentId)
+        && incoming().id == existing().id
+        && incoming().collegeCode == existing().collegeCode
+        && incoming().vendorId == existing().vendorId
+        && incoming().authorUid == existing().authorUid
+        && incoming().authorRole == existing().authorRole
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (isOwner(existing().authorUid) && incoming().diff(existing()).affectedKeys().hasOnly(['content', 'commentType', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(commentId) && (isAdmin() || (isSignedIn() && existing().authorUid == request.auth.uid));
+    }
+  }
+}

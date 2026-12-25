@@ -1,0 +1,654 @@
+{
+  "entities": {
+    "AdminEntry": {
+      "title": "AdminEntry",
+      "description": "Trusted administrator lookup entry",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "grantedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "grantedBy", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public role and identity profile without PII",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "enum": ["Admin", "Evaluator", "Vendor", "Committee"]
+        },
+        "requestedRole": {
+          "type": "string",
+          "enum": ["Admin", "Evaluator", "Vendor", "Committee"]
+        },
+        "department": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "assignedVendorId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "suspended"]
+        },
+        "collegeCode": {
+          "type": "string",
+          "enum": ["SWDTC"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "role",
+        "requestedRole",
+        "department",
+        "assignedVendorId",
+        "status",
+        "collegeCode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII contact information for a user",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 30
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "phone", "updatedAt"]
+    },
+    "VendorStall": {
+      "title": "VendorStall",
+      "description": "Canteen food or beverage stall at Sawang Daen Din Technical College",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "collegeCode": {
+          "type": "string",
+          "enum": ["SWDTC"]
+        },
+        "stallNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "enum": ["อาหารตามสั่ง", "ข้าวราดแกง", "ก๋วยเตี๋ยว", "เครื่องดื่มและของหวาน", "อาหารฮาลาล/อื่นๆ"]
+        },
+        "zone": {
+          "type": "string",
+          "enum": ["โซน A", "โซน B", "โซนเครื่องดื่ม"]
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "latestScore": {
+          "type": "number"
+        },
+        "latestGrade": {
+          "type": "string",
+          "enum": ["ดีมาก", "ดี", "พอใช้", "ต้องปรับปรุง", "ยังไม่ประเมิน"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "collegeCode",
+        "stallNumber",
+        "name",
+        "category",
+        "zone",
+        "ownerName",
+        "ownerUid",
+        "isActive",
+        "latestScore",
+        "latestGrade",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EvaluationCriterion": {
+      "title": "EvaluationCriterion",
+      "description": "Cleanliness standard evaluation item across 5 categories",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "collegeCode": {
+          "type": "string",
+          "enum": ["SWDTC"]
+        },
+        "categoryKey": {
+          "type": "string",
+          "enum": ["cat1", "cat2", "cat3", "cat4", "cat5"]
+        },
+        "categoryTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "description": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "maxScore": {
+          "type": "number"
+        },
+        "order": {
+          "type": "number"
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "collegeCode",
+        "categoryKey",
+        "categoryTitle",
+        "code",
+        "title",
+        "description",
+        "maxScore",
+        "order",
+        "isActive",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CleanlinessEvaluation": {
+      "title": "CleanlinessEvaluation",
+      "description": "Recorded 5-category cleanliness inspection evaluation",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "collegeCode": {
+          "type": "string",
+          "enum": ["SWDTC"]
+        },
+        "vendorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "vendorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "stallNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "evaluatorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "evaluatorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "evaluatorRole": {
+          "type": "string",
+          "enum": ["Admin", "Evaluator", "Committee"]
+        },
+        "evaluationDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "roundLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "categoryScores": {
+          "type": "object"
+        },
+        "itemScores": {
+          "type": "object"
+        },
+        "totalScore": {
+          "type": "number"
+        },
+        "maxPossibleScore": {
+          "type": "number"
+        },
+        "percentage": {
+          "type": "number"
+        },
+        "grade": {
+          "type": "string",
+          "enum": ["ดีมาก", "ดี", "พอใช้", "ต้องปรับปรุง"]
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "summaryNote": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1000
+        },
+        "committeeApproved": {
+          "type": "boolean"
+        },
+        "committeeApproverUid": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "committeeApproverName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "committeeComment": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "collegeCode",
+        "vendorId",
+        "vendorName",
+        "stallNumber",
+        "evaluatorUid",
+        "evaluatorName",
+        "evaluatorRole",
+        "evaluationDate",
+        "roundLabel",
+        "categoryScores",
+        "itemScores",
+        "totalScore",
+        "maxPossibleScore",
+        "percentage",
+        "grade",
+        "passed",
+        "summaryNote",
+        "committeeApproved",
+        "committeeApproverUid",
+        "committeeApproverName",
+        "committeeComment",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ImprovementTask": {
+      "title": "ImprovementTask",
+      "description": "Corrective cleanliness action item tracked through verification",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "collegeCode": {
+          "type": "string",
+          "enum": ["SWDTC"]
+        },
+        "evaluationId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "vendorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "vendorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "stallNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "categoryKey": {
+          "type": "string",
+          "enum": ["cat1", "cat2", "cat3", "cat4", "cat5"]
+        },
+        "categoryTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "issueTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "issueDescription": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["สูง", "ปานกลาง", "ต่ำ"]
+        },
+        "dueDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "in_progress", "submitted", "verified"]
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "vendorResponse": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1000
+        },
+        "verifiedByUid": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "verifiedByName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "verificationNote": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "collegeCode",
+        "evaluationId",
+        "vendorId",
+        "vendorName",
+        "stallNumber",
+        "categoryKey",
+        "categoryTitle",
+        "issueTitle",
+        "issueDescription",
+        "priority",
+        "dueDate",
+        "status",
+        "createdByUid",
+        "createdByName",
+        "vendorResponse",
+        "verifiedByUid",
+        "verifiedByName",
+        "verificationNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FeedbackComment": {
+      "title": "FeedbackComment",
+      "description": "Evaluation comments and vendor responses",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "collegeCode": {
+          "type": "string",
+          "enum": ["SWDTC"]
+        },
+        "vendorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "vendorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "evaluationId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "authorRole": {
+          "type": "string",
+          "enum": ["Admin", "Evaluator", "Vendor", "Committee"]
+        },
+        "commentType": {
+          "type": "string",
+          "enum": ["ข้อเสนอแนะ", "ชมเชย", "แจ้งแก้ไขเร่งด่วน", "คำชี้แจงร้านค้า"]
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "collegeCode",
+        "vendorId",
+        "vendorName",
+        "evaluationId",
+        "authorUid",
+        "authorName",
+        "authorRole",
+        "commentType",
+        "content",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminEntry" },
+      "description": "Trusted administrator lookup entries"
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User role profiles without PII"
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated user PII contact info"
+    },
+    "/vendors/{vendorId}": {
+      "schema": { "$ref": "#/entities/VendorStall" },
+      "description": "Canteen vendor stalls"
+    },
+    "/criteria/{criterionId}": {
+      "schema": { "$ref": "#/entities/EvaluationCriterion" },
+      "description": "5-category cleanliness evaluation criteria"
+    },
+    "/evaluations/{evaluationId}": {
+      "schema": { "$ref": "#/entities/CleanlinessEvaluation" },
+      "description": "Cleanliness inspection evaluations"
+    },
+    "/improvements/{improvementId}": {
+      "schema": { "$ref": "#/entities/ImprovementTask" },
+      "description": "Corrective improvement tracking items"
+    },
+    "/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/FeedbackComment" },
+      "description": "Feedback comments on stalls and evaluations"
+    }
+  }
+}
